@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>LEGACY-01 Operator Console</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; background:#f5f5f5; }
+h1 { margin-bottom: 30px; }
+.section { background:white; padding:20px; margin-bottom:25px; border-radius:8px; }
+input, select, textarea, button {
+  margin:5px 0; padding:8px; width:100%; box-sizing:border-box;
+}
+button { background:#111; color:white; border:none; cursor:pointer; }
+button:hover { background:#333; }
+.card { border:1px solid #ddd; padding:10px; margin:5px 0; border-radius:6px; background:#fafafa; }
+.lead { cursor:pointer; }
+pre { background:#111; color:#00ff88; padding:10px; overflow:auto; }
+</style>
+</head>
+<body>
+
+<h1>LEGACY-01 Core Intake Engine</h1>
+
+<div class="section">
+<h2>New Intake</h2>
+<input id="name" placeholder="Seller Name">
+<input id="phone" placeholder="Phone">
+<input id="email" placeholder="Email">
+<input id="address" placeholder="Address">
+<input id="city" placeholder="City">
+<input id="state" placeholder="State">
+<input id="zip" placeholder="Zip">
+<button onclick="submitLead()">Submit Lead</button>
+<pre id="intakeResult"></pre>
+</div>
+
+<div class="section">
+<h2>Board (NEW)</h2>
+<button onclick="loadBoard()">Refresh Board</button>
+<div id="board"></div>
+</div>
+
+<div class="section">
+<h2>Lead Detail</h2>
+<pre id="leadDetail"></pre>
+</div>
+
+<script>
+const API = "https://veos-legacy-ops-worker.hybridwayssllc.workers.dev";
+
+async function submitLead() {
+  const payload = {
+    schema: "Legacy.Intake.v1",
+    source: "MANUAL",
+    market: "TEST",
+    intent: "SELLER_INBOUND",
+    idempotency_key: crypto.randomUUID(),
+    seller: {
+      name: document.getElementById("name").value,
+      phone: document.getElementById("phone").value,
+      email: document.getElementById("email").value,
+      best_contact_method: "CALL"
+    },
+    property: {
+      address1: document.getElementById("address").value,
+      city: document.getElementById("city").value,
+      state: document.getElementById("state").value,
+      zip: document.getElementById("zip").value,
+      property_type: "SFR",
+      occupancy: "Vacant",
+      condition_grade: "C"
+    },
+    timeline: { timeframe: "30 days" },
+    price: { asking_price_cents: 10000000 },
+    notes: "UI submission"
+  };
+
+  const res = await fetch(API + "/api/v1/legacy/intake", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await res.json();
+  document.getElementById("intakeResult").textContent = JSON.stringify(data, null, 2);
+}
+
+async function loadBoard() {
+  const res = await fetch(API + "/api/v1/legacy/board?stage=NEW");
+  const data = await res.json();
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+
+  data.leads.forEach(l => {
+    const div = document.createElement("div");
+    div.className = "card lead";
+    div.innerHTML = "<strong>ID:</strong> " + l.id +
+                    "<br><strong>Action:</strong> " + l.recommended_action +
+                    "<br><strong>Score:</strong> " + l.motivation_score;
+    div.onclick = () => loadLead(l.id);
+    board.appendChild(div);
+  });
+}
+
+async function loadLead(id) {
+  const res = await fetch(API + "/api/v1/legacy/leads/" + id);
+  const data = await res.json();
+  document.getElementById("leadDetail").textContent = JSON.stringify(data, null, 2);
+}
+</script>
+
+</body>
+</html>
